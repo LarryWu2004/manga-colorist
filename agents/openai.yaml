@@ -1,0 +1,4 @@
+interface:
+  display_name: "漫画上色"
+  short_description: "给漫画、条漫或原创分镜上色，分作品管理配色与样张，保留原字和原尺寸"
+  default_prompt: "请用 $manga-colorist 给这部漫画上色，按本作资料确定配色，保留原字和原尺寸，按原顺序交付。"

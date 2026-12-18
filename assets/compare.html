@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>漫画上色校对</title>
+<style>
+*{box-sizing:border-box}
+:root{font-family:"Segoe UI","Microsoft YaHei",sans-serif;color:#213737;background:#f4f3ed;--green:#116360;--rule:#ccd3cb}
+body{margin:0}main{margin:0 auto;max-width:1350px;padding:22px 4vw}
+header,nav,.step,.row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{border-bottom:1px solid var(--rule);padding:0 0 16px;margin-bottom:22px}
+.brand{font-size:14px;letter-spacing:.13em;display:flex;align-items:center;font-weight:650}
+.brand i{display:inline-block;width:22px;height:22px;border-radius:50%;background:linear-gradient(90deg,#213737 50%,#dc5d48 50%);margin-right:12px}
+.step{font-variant-numeric:tabular-nums;font-size:14px}
+button{border:1px solid var(--rule);padding:7px 14px;background:white;border-radius:5px;font:inherit;cursor:pointer;color:inherit}
+button:focus-visible,input:focus-visible{outline:3px solid #d76551;outline-offset:3px}
+button:disabled{opacity:.38;cursor:default}button:hover:enabled{border-color:var(--green)}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(270px,345px);gap:4vw;align-items:start}
+.stage{background:#e3e7df;padding:18px;border-radius:6px;min-height:340px;display:grid;place-items:center}
+figure{position:relative;margin:0;user-select:none;touch-action:pan-y;--pos:50%;cursor:ew-resize;max-width:100%;box-shadow:0 3px 18px #20352715}
+img{display:block;width:100%;pointer-events:none;height:auto}
+#color{position:absolute;inset:0;width:100%;height:100%;clip-path:inset(0 0 0 var(--pos));object-fit:contain;background:white}
+#divider{position:absolute;top:0;bottom:0;left:var(--pos);width:2px;background:var(--green);margin-left:-1px;pointer-events:none}
+#divider:after{content:"‹  ›";position:absolute;top:50%;left:1px;transform:translate(-50%,-50%);color:white;width:35px;height:35px;border-radius:50%;box-shadow:0 2px 7px #2336;text-align:center;line-height:30px;font-size:21px;background:var(--green)}
+aside{padding-top:12px}.small,h2{font-size:13px;font-weight:600;color:var(--green);letter-spacing:.06em;margin:0 0 9px}
+h1{font-family:"Songti SC",SimSun,serif;font-size:clamp(28px,3vw,42px);line-height:1.26;margin:4px 0 8px;overflow-wrap:anywhere}
+h2{margin-top:21px;border-top:1px solid var(--rule);padding-top:16px}
+p{line-height:1.75;font-size:15px;margin:5px 0 15px}
+.muted{color:#536864;font-size:13px}
+nav{justify-content:normal;gap:0;margin:21px 0 12px}
+nav button{border-radius:0;font-size:14px;flex:1;padding:9px 5px}
+nav button:first-child{border-radius:6px 0 0 6px}
+nav button:last-child{border-radius:0 6px 6px 0}
+nav button[aria-pressed=true]{background:var(--green);color:white;border-color:var(--green)}
+input{width:100%;accent-color:var(--green);margin:6px 0 3px;cursor:ew-resize}
+details{border-top:1px solid var(--rule);font-size:14px;padding:15px 0;margin-top:18px}
+summary{cursor:pointer;font-weight:600}pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;font-family:inherit;line-height:1.75}
+#swatches{display:flex;gap:9px;flex-wrap:wrap}#swatches span{font-size:12px;letter-spacing:.03em}
+#swatches i{background:var(--c);height:25px;display:block;border:1px solid #0002;border-radius:4px;margin-bottom:3px}
+[hidden]{display:none!important}
+@media(max-width:800px){main{padding:14px 4vw}.layout{display:flex;flex-direction:column;gap:8px}.stage,aside{width:100%}.stage{min-height:0;padding:12px}header{margin-bottom:12px;padding-bottom:12px}.step{gap:5px}.step button{padding:5px 10px}.brand{font-size:12px}.brand i{width:17px;height:17px;margin-right:7px}aside{padding-top:5px}nav{margin-top:12px}}
+</style></head><body><main>
+<header><div class="brand"><i></i>漫画上色校对</div><div class="step"><button id="prev" aria-label="上一页">←</button><span id="page"></span><button id="next" aria-label="下一页">→</button></div></header>
+<div class="layout"><div class="stage"><figure id="sheet"><img id="ink" alt="原稿"><img id="color" alt="上色成品"><div id="divider"></div></figure></div>
+<aside><div class="small" id="section"></div><h1 id="title"></h1><div class="muted" id="size"></div>
+<nav aria-label="切换预览模式"><button data-pos="100">看原稿</button><button data-pos="50">滑动对照</button><button data-pos="0">看彩稿</button></nav>
+<input id="slider" aria-label="原稿显示比例" type="range" min="0" max="100" value="50">
+<div class="row muted"><span>左侧原稿</span><span>右侧彩稿</span></div>
+<p class="muted">左右拖动画面或滑块，核对文字、轮廓和配色。</p>
+<div id="colors"><h2>本页参考色</h2><div id="swatches"></div></div>
+<h2>校对记录</h2><p id="review"></p>
+<details id="more"><summary>本页生图提示词</summary><pre id="prompt"></pre></details>
+</aside></div></main>
+<script id="data" type="application/json">__BOOK_JSON__</script>
+<script>
+const $=id=>document.getElementById(id),book=JSON.parse($('data').textContent),pages=book.pages;
+let index=0;
+function setPos(n){
+  n=Math.max(0,Math.min(100,n));$('slider').value=n;$('sheet').style.setProperty('--pos',n+'%');$('divider').hidden=n===0||n===100;
+  document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-pressed',Number(b.dataset.pos)===(n>0&&n<100?50:n)));
+}
+function show(i){
+  index=i;const p=pages[i];$('title').textContent=book.title;document.title=book.title+' · 上色校对';
+  $('page').textContent=(i+1)+' / '+pages.length;$('prev').disabled=i===0;$('next').disabled=i===pages.length-1;
+  $('section').textContent=book.chapter+'　／　第 '+p.n+' 页'+(p.kept?'　·　原样保留':'');
+  $('review').textContent=p.review;$('prompt').textContent=p.prompt||'';$('more').hidden=!p.prompt;
+  $('swatches').replaceChildren();const colors=Array.from(new Set((p.prompt||'').match(/#[0-9a-f]{6}\b/gi)||[]));
+  $('colors').hidden=!colors.length;
+  for(const c of colors){const s=document.createElement('span'),chip=document.createElement('i');chip.style.setProperty('--c',c);s.append(chip,document.createTextNode(c));$('swatches').append(s)}
+  $('ink').src=p.src;$('color').src=p.dst;
+  $('sheet').style.width='min(100%, '+(72*p.size[0]/p.size[1])+'vh)';
+  $('sheet').style.aspectRatio=p.size[0]+'/'+p.size[1];
+  $('size').textContent='原稿 '+p.size.join(' × ')+'　彩稿 '+p.newSize.join(' × ');
+  setPos(Number($('slider').value));
+}
+$('prev').onclick=()=>show(Math.max(0,index-1));$('next').onclick=()=>show(Math.min(pages.length-1,index+1));
+$('slider').oninput=e=>setPos(Number(e.target.value));
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>setPos(+b.dataset.pos));
+function drag(e){const rect=$('sheet').getBoundingClientRect();setPos(Math.round(100*(e.clientX-rect.left)/rect.width))}
+$('sheet').onpointerdown=e=>{$('sheet').setPointerCapture(e.pointerId);drag(e)};
+$('sheet').onpointermove=e=>{if($('sheet').hasPointerCapture(e.pointerId))drag(e)};
+document.addEventListener('keydown',e=>{if(e.target===$('slider'))return;if(e.key==='ArrowRight')$('next').click();if(e.key==='ArrowLeft')$('prev').click()});
+show(0);
+</script></body></html>

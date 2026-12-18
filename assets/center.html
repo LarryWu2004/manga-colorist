@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>分色校对</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:14px/1.6 "Microsoft YaHei UI",sans-serif;color:#24312c;background:#f6f5f0}
+main{max-width:1460px;padding:0 3vw 24px;margin:auto}
+header,nav,.row,footer,.tabs{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+header,footer{justify-content:space-between;padding:16px 0;border-bottom:1px solid #d4d6ce}
+h1{font:600 26px SimSun,serif;margin:0}small,#count,#mark{color:#52625d;font-size:13px}strong{color:#176154}
+button,select,input{font:inherit;accent-color:#176154}
+button,a,select{border:1px solid #d2d6cf;border-radius:6px;cursor:pointer;color:inherit;padding:6px 12px;background:#fff;text-decoration:none}
+button:hover,a:hover{border-color:#176154}button[aria-pressed=true]{background:#175749;color:#fff;border-color:#175749}
+button:disabled{opacity:.42;cursor:auto}nav{justify-content:space-between;padding:14px 0}#page{min-width:106px}
+article{display:grid;grid-template-columns:minmax(0,1fr) minmax(282px,310px);gap:26px}
+#work{display:grid;place-items:center;background:#e5e7df;padding:14px;border-radius:8px;align-content:center;min-height:310px}
+figure{margin:0;position:relative;overflow:hidden;cursor:ew-resize;touch-action:none;user-select:none;max-width:100%;background:white;box-shadow:0 3px 12px #22362a12}
+img{position:absolute;display:block;pointer-events:none}
+#right{clip-path:inset(0 0 0 var(--cut));position:absolute;inset:0;overflow:hidden}
+#rule{position:absolute;top:0;bottom:0;left:var(--cut);width:1px;background:#175749}
+#rule:after{content:"↔";position:absolute;left:-15px;top:calc(50% - 15px);background:white;color:#175749;border-radius:50%;height:30px;width:30px;text-align:center;line-height:30px}
+aside{min-width:0;overflow-wrap:anywhere}h2{font-size:16px;margin:0 0 8px}section{padding:15px 0;border-bottom:1px solid #d4d6ce}
+section:first-child{padding-top:4px}#bar{display:block;width:100%;margin:13px 0 4px}#labels{justify-content:space-between;color:#52625d}
+#findings{color:#973815}#findings p{margin:5px 0}#review{margin:6px 0}
+#regions{display:flex;flex-wrap:wrap;gap:6px;max-height:185px;overflow:auto}
+#regions button{font-size:13px;text-align:left}#filters{max-width:180px}
+footer{border:0;font-size:13px;color:#52625d}#none{padding:40px;text-align:center}#tag{color:#995623} [hidden]{display:none!important}
+@media(max-width:780px){article{display:flex;flex-direction:column;gap:12px}#work{padding:8px}nav{gap:12px}main{padding:0 12px}button,select{padding:5px 8px}h1{font-size:22px}}
+</style>
+<main><header><div><small>漫画上色　/　分色校对</small><h1 id="name"></h1></div><span id="count"></span></header>
+<nav><div class="row"><select id="filters" aria-label="筛选页"></select><select id="page" aria-label="选择页码"></select><span id="total"></span></div>
+<div class="row"><button id="prev">← 上一页</button><button id="next">下一页 →</button></div></nav>
+<div id="none" hidden>该分类暂无页面。请选择其他分类。</div>
+<article id="layout"><div id="work"><figure id="sheet"><img id="before" alt="对照底图"><div id="right"><img id="after" alt="当前版"></div><div id="rule"></div></figure></div>
+<aside><section><div class="row"><h2 id="pageno"></h2><span id="tag"></span></div><div id="mark"></div><strong id="state"></strong></section>
+<section><h2>版本对照</h2><div class="row"><select id="left" aria-label="左侧版本"></select><span>与</span><select id="version" aria-label="右侧版本"></select></div>
+<input type="range" id="bar" min="0" max="100" aria-label="分界线" value="0"><div class="row" id="labels"><button data-at="100">看左侧</button><button data-at="50">滑动对照</button><button data-at="0">看右侧</button></div></section>
+<section><h2>局部放大</h2><div id="regions"></div><small id="hint"></small></section>
+<section><h2>检查记录</h2><div id="findings"></div><p id="review"></p><small id="reason"></small></section>
+<section id="past" hidden><h2>上版疑点</h2><p id="oldnotes"></p><button id="showold">与上版对照</button></section>
+</aside></article><footer><span>方向键翻页　·　拖动画面比较版本　·　双击局部放大或还原</span><a id="open" target="_blank" rel="noopener">打开整页 ↗</a></footer></main>
+<script id="data" type="application/json">__DATA__</script>
+<script>
+const $=id=>document.getElementById(id),book=JSON.parse($('data').textContent),all=book.pages;
+const filters={'全部页面':()=>true,'有预警':p=>p.alerts.length,'重点复核':p=>p.level==='focus','特殊部位':p=>p.regions.some(z=>z.kind==='special'),'有历史版本':p=>p.v.上版,'待验收':p=>p.v.候选,'待制作':p=>!p.v.成品||['pending','generate','compose'].includes(p.stage),'原样保留':p=>p.kept};
+filters['上版疑点']=p=>p.previous.length;
+const stage={pending:'待准备',approved:'本轮已验收',changed:'其他版本已更新',generate:'待生图',compose:'待套色',inspect:'候选待验收',stale:'任务已变更',damaged:'文件异常',review:'待复核'};
+let list=all,p,region=null;
+const title=[book.title,book.chapter,book.run].filter(Boolean).join('　·　');
+$('name').textContent=title;document.title=title+' · 分色校对';
+$('count').textContent='共 '+all.length+' 页　/　重点 '+all.filter(filters['重点复核']).length+' 页　/　预警 '+all.filter(filters['有预警']).length+' 页';
+function options(el,arr,value){el.replaceChildren(...arr.map(x=>new Option(x,x)));if(arr.includes(value))el.value=value}
+options($('filters'),Object.keys(filters));
+function cut(x){x=Math.max(0,Math.min(100,Math.round(x)));$('sheet').style.setProperty('--cut',x+'%');$('rule').hidden=x===0||x===100;$('bar').value=x;
+ document.querySelectorAll('[data-at]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.at===(x===0||x===100?x:50)))}
+function zoom(z){
+ region=z;let [x,y,w,h]=[0,0,100,100], [W,H]=p.size;
+ if(z){const [a,b,c,d]=z.box;w=Math.min(100,Math.max(12,c*1.65,d*1.9*H/W));h=Math.min(100,Math.max(7,d*1.65,w*.62*W/H));
+ x=Math.max(0,Math.min(100-w,a+c/2-w/2));y=Math.max(0,Math.min(100-h,b+d/2-h/2))}
+ const ratio=w*W/(h*H);$('sheet').style.aspectRatio=ratio;$('sheet').style.width='min(100%, '+(ratio*73)+'vh)';
+ for(const key of ['before','after'])Object.assign($(key).style,{width:(10000/w)+'%',height:(10000/h)+'%',left:(-100*x/w)+'%',top:(-100*y/h)+'%'});
+ $('regions').querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',i?z===p.regions[i-1]:!z));
+ $('hint').textContent=z?z.name:'双击任意位置查看细节';
+}
+function render(){const a=p.v[$('left').value],b=p.v[$('version').value];$('before').src=a;$('after').src=b;$('open').href=b;cut(+$('bar').value)}
+function show(page){
+ p=page;const i=list.indexOf(p);$('prev').disabled=i<=0;$('next').disabled=i>=list.length-1;
+ $('page').value=p.n;$('pageno').textContent='第 '+p.n+' 页';
+ $('mark').textContent=p.size.join(' × ')+' px　'+p.tags.join(' · ');
+ $('tag').textContent=p.kept?'原样保留':p.level==='focus'?'重点复核':'常规检查';
+ $('state').textContent=stage[p.stage]||(p.v.成品?'已验收':'待制作');
+ $('review').textContent=p.review;$('reason').textContent=p.reason;
+ $('past').hidden=!p.previous.length;$('oldnotes').textContent=p.previous.join(' · ');
+ $('findings').replaceChildren(...p.alerts.map(w=>{let s=document.createElement('p');s.textContent=w;return s}));
+ const names=Object.keys(p.v);options($('left'),names,$('left').value);options($('version'),names,names[names.length-1]);
+ $('regions').replaceChildren(...[null,...p.regions].map(z=>{let b=document.createElement('button');b.textContent=z?z.name:'整页';b.onclick=()=>zoom(z);return b}));
+ render();zoom(null);if(location.hash!=='#'+p.n)location.replace('#'+p.n);
+}
+function filter(n){list=all.filter(filters[$('filters').value]);$('page').replaceChildren(...list.map(r=>new Option('第 '+r.n+' 页',r.n)));
+ $('total').textContent=list.length+' 页';$('none').hidden=!!list.length;$('layout').hidden=$('open').hidden=$('page').disabled=!list.length;
+ if(list.length)show(list.find(r=>r.n===n)||list[0]);else $('next').disabled=$('prev').disabled=true}
+$('filters').onchange=()=>filter(p?.n);$('page').onchange=()=>show(list.find(r=>r.n===+$('page').value));
+$('prev').onclick=()=>show(list[list.indexOf(p)-1]);$('next').onclick=()=>show(list[list.indexOf(p)+1]);
+$('showold').onclick=()=>{$('left').value='上版';$('version').value='成品';render();cut(50)};
+$('version').onchange=$('left').onchange=render;
+$('bar').oninput=e=>cut(+e.target.value);document.querySelectorAll('[data-at]').forEach(b=>b.onclick=()=>cut(+b.dataset.at));
+const sheet=$('sheet');function drag(e){let b=sheet.getBoundingClientRect();cut(100*(e.clientX-b.left)/b.width)}
+sheet.onpointerdown=e=>{sheet.setPointerCapture(e.pointerId);drag(e)};sheet.onpointermove=e=>{if(sheet.hasPointerCapture(e.pointerId))drag(e)};
+sheet.ondblclick=e=>{let b=sheet.getBoundingClientRect();zoom(region?null:{name:'自选区域',box:[100*(e.clientX-b.left)/b.width,100*(e.clientY-b.top)/b.height,0,0]});cut(0)};
+document.onkeydown=e=>{if(e.target.matches('select,input'))return;if(e.key==='ArrowLeft')$('prev').click();if(e.key==='ArrowRight')$('next').click()};
+window.onhashchange=()=>{let n=+location.hash.slice(1);if(n!==p?.n&&all.some(r=>r.n===n)){if(!list.some(r=>r.n===n))$('filters').selectedIndex=0;filter(n)}};
+filter(+location.hash.slice(1));
+</script></html>

@@ -1,0 +1,42 @@
+# Local Python environments and caches
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+
+# Credentials, editors and operating systems
+.env
+.env.*
+*.pem
+*.key
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Local comic workspaces, archived pages and models
+01_黑白原稿/
+02_上色参考/
+03_彩色成品/
+*.pdf
+*.cbz
+*.cbr
+*.cb7
+*.epub
+*.zip
+*.rar
+*.7z
+*.onnx
+*.safetensors
+*.bin
+*.png
+*.jpg
+*.jpeg
+*.webp
+*.tif
+*.tiff
+*.bmp
+*.gif
+*.avif
