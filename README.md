@@ -6,12 +6,12 @@
 
 ## 安装
 
-在已登录 GitHub CLI 且有本仓库访问权限的电脑上，首次安装可在 PowerShell 运行以下命令。
+仓库已公开，无需登录 GitHub。安装 Git 和 Python 后，首次安装可在 PowerShell 运行以下命令。
 
 ```powershell
 $homeDir = if ($env:CODEX_HOME) { $env:CODEX_HOME } else { Join-Path $HOME '.codex' }
 $skillDir = Join-Path $homeDir 'skills/manga-colorist'
-gh repo clone LarryWu2004/manga-colorist $skillDir
+git clone https://github.com/LarryWu2004/manga-colorist.git $skillDir
 python -m pip install "Pillow>=9.2"
 ```
 
